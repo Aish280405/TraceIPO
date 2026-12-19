@@ -1,0 +1,256 @@
+# Field registry for evidence-backed extraction.
+# Edit this file to add or change fields; bump schema_version when you do (it is part of the cache key,
+# so earlier cached results are never reused for a changed schema).
+#
+# mode: llm            Public offer-document pages are sent to the model in small excerpts.
+# mode: deterministic  Restricted documents are parsed by local code (label patterns on tables). No model.
+# mode: form           A person enters the value on a structured form. No model.
+#
+# Types: text, integer, decimal, money, percent, date, enum_text, record
+# Canonical units: inr_crore, inr_per_share, shares, count, percent, ratio, date, text
+# period: none | required | optional
+schema_version: "1.0.0"
+
+groups:
+  # ----------------------------------------------------------------------------------------------
+  - key: issuer_profile
+    title: Issuer information
+    mode: llm
+    document_types: [rhp]
+    retrieval:
+      max_pages: 10
+      always_pages: [1]   # the cover page carries the company name
+      keywords: ["our company", "overview", "business overview", "our promoters", "our strengths", "competitive strengths",
+                 "industry overview", "risk factors", "summary of business", "sector", "incorporated"]
+      headings: ["OVERVIEW", "SUMMARY OF BUSINESS", "OUR BUSINESS", "OUR STRENGTHS", "OUR PROMOTERS", "RISK FACTORS",
+                 "SUMMARY OF THE OFFER DOCUMENT", "INDUSTRY OVERVIEW", "ABOUT OUR COMPANY", "OUR PROMOTERS AND PROMOTER GROUP"]
+      table_hints: []
+    instructions: >
+      Copy text exactly as written. For descriptive fields return a short verbatim passage, never a summary.
+      For lists return one item per entry.
+    fields:
+      - {key: company_name, label: Company name, type: text, canonical_unit: text,
+         description: "Full legal name of the issuer as printed (for example on the cover or in 'Our Company')."}
+      - {key: industry, label: Industry, type: text, canonical_unit: text,
+         description: "The industry the issuer operates in, as the document states it."}
+      - {key: sector, label: Sector, type: text, canonical_unit: text,
+         description: "The sector or segment the issuer operates in, only if the document names one."}
+      - {key: business_description, label: Business description, type: text, canonical_unit: text,
+         description: "One or two consecutive sentences, copied verbatim, that describe what the company does."}
+      - {key: promoters, label: Promoters, type: text, canonical_unit: text, multiple: true, max_items: 10,
+         description: "Each promoter's name as printed. One item per promoter."}
+      - {key: company_strengths, label: Company strengths, type: text, canonical_unit: text, multiple: true, max_items: 8,
+         description: "Each stated strength, copied verbatim (the heading or first sentence). One item per strength."}
+      - {key: material_risk_factors, label: Material risk factors, type: text, canonical_unit: text, multiple: true, max_items: 10,
+         description: "Risk factor headings, copied verbatim, in the order printed. One item per risk factor."}
+
+  # ----------------------------------------------------------------------------------------------
+  - key: issue_terms
+    title: Issue terms
+    mode: llm
+    document_types: [rhp, price_band_ad, exchange_snapshot]
+    retrieval:
+      max_pages: 10
+      keywords: ["price band", "bid/issue opens", "bid/issue closes", "issue opens on", "issue closes on", "lot size",
+                 "bid lot", "face value", "book built", "the offer", "issue period", "floor price", "cap price"]
+      headings: ["THE OFFER", "ISSUE STRUCTURE", "TERMS OF THE OFFER", "OFFER STRUCTURE", "SUMMARY OF THE OFFER DOCUMENT",
+                 "BID/ISSUE PROGRAMME", "BID/OFFER PROGRAMME", "PRICE BAND"]
+      table_hints: ["particulars", "details of the offer"]
+    instructions: >
+      The price band may be printed as a placeholder such as [●] or left blank in the red herring prospectus.
+      A placeholder is not a value: return found=false for it.
+    fields:
+      - {key: ipo_type, label: IPO type, type: enum_text, canonical_unit: text,
+         description: "How the document describes the issue, copied verbatim (for example 'Book Built Issue', 'Fresh Issue and Offer for Sale')."}
+      - {key: issue_open_date, label: Issue opening date, type: date, canonical_unit: date,
+         description: "Bid/Issue opening date as printed."}
+      - {key: issue_close_date, label: Issue closing date, type: date, canonical_unit: date,
+         description: "Bid/Issue closing date as printed."}
+      - {key: price_band_lower, label: Price band, lower (floor), type: money, canonical_unit: inr_per_share,
+         description: "Lower end of the price band, in rupees per equity share, as printed."}
+      - {key: price_band_upper, label: Price band, upper (cap), type: money, canonical_unit: inr_per_share,
+         description: "Upper end of the price band, in rupees per equity share, as printed."}
+      - {key: face_value, label: Face value per equity share, type: money, canonical_unit: inr_per_share,
+         description: "Face value of one equity share, in rupees."}
+      - {key: lot_size, label: Lot size, type: integer, canonical_unit: shares,
+         description: "Minimum bid lot, in equity shares, as printed."}
+
+  # ----------------------------------------------------------------------------------------------
+  - key: issue_size_capital
+    title: Issue size and capital structure
+    mode: llm
+    document_types: [rhp]
+    retrieval:
+      max_pages: 10
+      keywords: ["fresh issue", "offer for sale", "total offer size", "total issue size", "aggregating up to",
+                 "equity shares outstanding prior", "equity shares outstanding after", "pre-offer", "post-offer",
+                 "pre-issue", "post-issue", "capital structure", "share capital"]
+      headings: ["THE OFFER", "CAPITAL STRUCTURE", "SUMMARY OF THE OFFER DOCUMENT", "OFFER STRUCTURE", "ISSUE STRUCTURE"]
+      table_hints: ["particulars", "number of equity shares", "aggregate"]
+    instructions: >
+      Amounts are usually in rupees with a scale (million, crore). Return the amount exactly as printed and the unit
+      words exactly as printed. Never convert units and never add figures together.
+    fields:
+      - {key: fresh_issue_amount, label: Fresh issue size, type: money, canonical_unit: inr_crore,
+         description: "Amount of the fresh issue (aggregating up to ...), with its printed unit."}
+      - {key: fresh_issue_shares, label: Fresh issue, number of shares, type: integer, canonical_unit: shares,
+         description: "Number of equity shares in the fresh issue, only if printed."}
+      - {key: ofs_amount, label: Offer for sale size, type: money, canonical_unit: inr_crore,
+         description: "Amount of the offer for sale, with its printed unit."}
+      - {key: ofs_shares, label: Offer for sale, number of shares, type: integer, canonical_unit: shares,
+         description: "Number of equity shares in the offer for sale, only if printed."}
+      - {key: total_issue_amount, label: Total issue size, type: money, canonical_unit: inr_crore,
+         description: "Total offer size as printed. Do not add fresh issue and offer for sale yourself."}
+      - {key: total_issue_shares, label: Total issue, number of shares, type: integer, canonical_unit: shares,
+         description: "Total number of equity shares offered, only if printed as one figure."}
+      - {key: pre_issue_shares, label: Pre-issue shares, type: integer, canonical_unit: shares,
+         description: "Equity shares outstanding prior to the offer, as printed."}
+      - {key: post_issue_shares, label: Post-issue shares, type: integer, canonical_unit: shares,
+         description: "Equity shares outstanding after the offer, as printed."}
+
+  # ----------------------------------------------------------------------------------------------
+  - key: issue_objects_managers
+    title: Objects of the issue and lead managers
+    mode: llm
+    document_types: [rhp, price_band_ad]
+    retrieval:
+      max_pages: 8
+      keywords: ["objects of the offer", "objects of the issue", "utilisation of net proceeds", "book running lead manager",
+                 "book running lead managers", "lead managers", "brlm"]
+      headings: ["OBJECTS OF THE OFFER", "OBJECTS OF THE ISSUE", "GENERAL INFORMATION", "BOOK RUNNING LEAD MANAGERS",
+                 "SUMMARY OF THE OFFER DOCUMENT"]
+      table_hints: ["particulars", "estimated amount"]
+    instructions: Return each object or manager as a separate item, copied verbatim.
+    fields:
+      - {key: objects_of_issue, label: Objects of the issue, type: text, canonical_unit: text, multiple: true, max_items: 10,
+         document_types: [rhp], description: "Each stated object of the fresh issue, copied verbatim. One item per object."}
+      - {key: lead_managers, label: Lead managers, type: text, canonical_unit: text, multiple: true, max_items: 10,
+         description: "Each book running lead manager's name as printed. One item per manager."}
+
+  # ----------------------------------------------------------------------------------------------
+  - key: financials_restated
+    title: Restated financial information
+    mode: llm
+    document_types: [rhp]
+    retrieval:
+      max_pages: 12
+      keywords: ["restated summary", "restated consolidated", "restated financial information", "revenue from operations",
+                 "profit after tax", "profit for the year", "ebitda", "net worth", "total assets", "total borrowings",
+                 "net cash generated from operating activities", "earnings per share", "summary financial information",
+                 "fiscal", "three months ended"]
+      headings: ["SUMMARY FINANCIAL INFORMATION", "RESTATED FINANCIAL INFORMATION", "SUMMARY OF FINANCIAL INFORMATION",
+                 "OTHER FINANCIAL INFORMATION", "KEY PERFORMANCE INDICATORS", "RESTATED CONSOLIDATED SUMMARY STATEMENTS"]
+      table_hints: ["particulars", "fiscal", "year ended", "months ended", "revenue from operations"]
+    instructions: >
+      One item per figure per period. Give the period exactly as the column heading prints it (for example
+      'Fiscal 2025' or 'Three months ended June 30, 2026'). Give the unit exactly as the table prints it
+      (for example '₹ in million'). Bracketed numbers are negative: copy the brackets. If a figure is not printed
+      for a period, omit that period. Never compute, convert, round or add figures.
+    fields:
+      - {key: revenue_from_operations, label: Revenue from operations, type: money, canonical_unit: inr_crore, period: required, multiple: true, max_items: 8, description: "Revenue from operations."}
+      - {key: ebitda, label: EBITDA, type: money, canonical_unit: inr_crore, period: required, multiple: true, max_items: 8, allow_negative: true, description: "EBITDA, only if the document prints it."}
+      - {key: pat, label: Profit after tax (PAT), type: money, canonical_unit: inr_crore, period: required, multiple: true, max_items: 8, allow_negative: true, description: "Profit/(loss) after tax for the period."}
+      - {key: net_worth, label: Net worth, type: money, canonical_unit: inr_crore, period: required, multiple: true, max_items: 8, description: "Net worth as printed."}
+      - {key: total_assets, label: Total assets, type: money, canonical_unit: inr_crore, period: required, multiple: true, max_items: 8, description: "Total assets."}
+      - {key: total_borrowings, label: Borrowings, type: money, canonical_unit: inr_crore, period: required, multiple: true, max_items: 8, description: "Total borrowings (or borrowings) as printed."}
+      - {key: operating_cash_flow, label: Operating cash flow, type: money, canonical_unit: inr_crore, period: required, multiple: true, max_items: 8, allow_negative: true, description: "Net cash generated from/(used in) operating activities."}
+      - {key: eps_basic, label: EPS, basic, type: money, canonical_unit: inr_per_share, period: required, multiple: true, max_items: 8, allow_negative: true, description: "Basic earnings per share, in rupees."}
+      - {key: eps_diluted, label: EPS, diluted, type: money, canonical_unit: inr_per_share, period: required, multiple: true, max_items: 8, allow_negative: true, description: "Diluted earnings per share, in rupees."}
+
+  # ----------------------------------------------------------------------------------------------
+  - key: peer_comparison
+    title: Peer comparison
+    mode: llm
+    document_types: [rhp]
+    retrieval:
+      max_pages: 6
+      keywords: ["comparison with listed industry peers", "listed peers", "peer", "p/e", "ronw", "return on net worth",
+                 "basis for offer price", "comparable"]
+      headings: ["BASIS FOR OFFER PRICE", "BASIS FOR ISSUE PRICE", "COMPARISON WITH LISTED INDUSTRY PEERS", "COMPARISON WITH LISTED PEERS"]
+      table_hints: ["name of the company", "peer", "p/e", "ronw", "eps"]
+    instructions: >
+      One item per peer company row. Put the whole row's printed text in the quote. Put each printed cell in
+      `record` under the field names requested. Leave a cell null if the row does not print it.
+    fields:
+      - key: peer_row
+        label: Peer comparison row
+        type: record
+        canonical_unit: text
+        multiple: true
+        max_items: 15
+        period: optional
+        description: "One row of the listed-peer comparison table."
+        record_fields:
+          - {key: peer_name, type: text, description: "Company name"}
+          - {key: revenue_from_operations, type: money, canonical_unit: inr_crore, description: "Revenue from operations"}
+          - {key: eps_basic, type: money, canonical_unit: inr_per_share, allow_negative: true, description: "EPS (basic)"}
+          - {key: pe_ratio, type: decimal, canonical_unit: ratio, description: "P/E"}
+          - {key: ronw_percent, type: percent, canonical_unit: percent, allow_negative: true, description: "RoNW (%)"}
+          - {key: nav_per_share, type: money, canonical_unit: inr_per_share, description: "NAV per share"}
+
+  # ----------------------------------------------------------------------------------------------
+  - key: anchor_allocation
+    title: Anchor information
+    mode: llm
+    document_types: [anchor_letter, exchange_snapshot, rhp]
+    retrieval:
+      max_pages: 10
+      keywords: ["anchor investor", "anchor investors", "anchor portion", "anchor investor allocation price",
+                 "allocated to anchor", "anchor allocation", "number of anchor investors"]
+      headings: ["ANCHOR INVESTOR", "ANCHOR INVESTORS", "ANCHOR PORTION", "ALLOCATION TO ANCHOR INVESTORS"]
+      table_hints: ["name of the anchor investor", "no. of equity shares", "% of anchor portion", "bid price"]
+    instructions: >
+      Amounts and counts must be printed in the document. Never count rows or add amounts yourself:
+      if the number of investors is not printed as a figure, return found=false for it.
+    fields:
+      - {key: anchor_allocation_amount, label: Anchor allocation amount, type: money, canonical_unit: inr_crore, description: "Total amount allocated to anchor investors, with its printed unit."}
+      - {key: anchor_allocation_price, label: Anchor allocation price, type: money, canonical_unit: inr_per_share, description: "Price per equity share at which anchor investors were allocated."}
+      - {key: anchor_investor_count, label: Number of anchor investors, type: integer, canonical_unit: count, description: "Number of anchor investors, only if printed as a figure."}
+      - {key: anchor_shares_allocated, label: Shares allocated to anchors, type: integer, canonical_unit: shares, description: "Total equity shares allocated to anchor investors, as printed."}
+      - {key: anchor_portion_shares, label: Anchor portion size (shares), type: integer, canonical_unit: shares, description: "Size of the anchor portion in equity shares, as printed (an input for concentration checks)."}
+      - key: anchor_investor_allocation
+        label: Investor-wise allocation
+        type: record
+        canonical_unit: text
+        multiple: true
+        max_items: 60
+        description: "One row per anchor investor in the allocation table."
+        record_fields:
+          - {key: investor_name, type: text, description: "Name of the anchor investor"}
+          - {key: shares_allocated, type: integer, canonical_unit: shares, description: "Number of equity shares allocated"}
+          - {key: amount, type: money, canonical_unit: inr_crore, description: "Amount allocated, if the row prints one"}
+          - {key: percent_of_anchor_portion, type: percent, canonical_unit: percent, description: "Share of the anchor portion, if the row prints one"}
+
+  # ----------------------------------------------------------------------------------------------
+  # Policy and exposure inputs are restricted. They never go to a model.
+  - key: exposure_inputs
+    title: Capital market exposure inputs
+    mode: deterministic
+    document_types: [exposure_summary]
+    retrieval: {max_pages: 0, keywords: [], headings: [], table_hints: []}
+    instructions: >
+      Read from tables by label. A row label that matches no row, or matches more than one row, leaves the field
+      missing or flagged for review. Nothing is guessed.
+    fields:
+      - {key: exposure_as_on_date, label: Exposure data as on, type: date, canonical_unit: date, label_patterns: ["as on", "as of", "data as on", "position as on"]}
+      - {key: capital_market_exposure_total, label: Total capital market exposure, type: money, canonical_unit: inr_crore, label_patterns: ["total capital market exposure", "capital market exposure - total", "total cme"]}
+      - {key: capital_market_exposure_limit, label: Capital market exposure limit, type: money, canonical_unit: inr_crore, label_patterns: ["capital market exposure limit", "cme limit", "regulatory limit"]}
+      - {key: industry_group_exposure, label: Industry or group exposure, type: money, canonical_unit: inr_crore, label_patterns: ["industry exposure", "group exposure", "industry / group exposure"]}
+      - {key: annual_ipo_limit_utilised, label: Annual IPO limit utilised, type: money, canonical_unit: inr_crore, label_patterns: ["annual limit utilised", "ipo limit utilised", "utilised"]}
+
+  - key: policy_inputs
+    title: Investment policy inputs
+    mode: form
+    document_types: [policy]
+    retrieval: {max_pages: 0, keywords: [], headings: [], table_hints: []}
+    instructions: >
+      Entered by a person from the approved policy, with the source page. A second person reviews it. Never read by a model.
+    fields:
+      - {key: policy_minimum_rating, label: Minimum issuer rating, type: text, canonical_unit: text}
+      - {key: policy_minimum_market_cap, label: Minimum post-issue market cap, type: money, canonical_unit: inr_crore}
+      - {key: policy_minimum_free_float, label: Minimum post-issue free float, type: percent, canonical_unit: percent}
+      - {key: policy_bank_holding_cap, label: Bank holding cap (percent of post-issue shares), type: percent, canonical_unit: percent}
+      - {key: policy_group_allotment_limit, label: Industry / group allotment limit, type: money, canonical_unit: inr_crore}
+      - {key: policy_stop_loss_percent, label: Stop-loss from cost, type: percent, canonical_unit: percent}
+      - {key: exposure_headroom, label: Exposure headroom (bank system figure), type: money, canonical_unit: inr_crore}
+      - {key: exposure_headroom_as_on, label: Headroom data as on, type: date, canonical_unit: date}

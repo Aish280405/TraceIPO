@@ -5,7 +5,7 @@ extend-exclude = ["alembic/versions"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
-ignore = ["B008"]  # FastAPI Depends() in argument defaults
+ignore = ["B008", "E501"]  # B008: FastAPI Depends() defaults. E501: no formatter is enforced, long lines are tolerated
 
 [tool.ruff.lint.isort]
 known-first-party = ["app"]

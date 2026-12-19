@@ -1,0 +1,7 @@
+# Estimated inference prices in US dollars per 1 million tokens, by Bedrock model id.
+# These feed the cost estimate only. They are NOT read from AWS: check them against the AWS Bedrock price list
+# for your region before relying on the numbers. A model missing here gets no cost estimate (cost is null).
+#
+# in.anthropic.claude-sonnet-5: third-party price aggregators list the India profile at 2.20 / 11.00 (global 2.00 / 10.00).
+models:
+  in.anthropic.claude-sonnet-5: {input: 2.20, output: 11.00}

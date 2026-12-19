@@ -1,4 +1,4 @@
-# TraceIPO architecture (Phases 1 and 2)
+# TraceIPO architecture (Phases 1 to 3)
 
 ## Operating principle
 
@@ -68,6 +68,8 @@ Conventions:
 | `policy:approve` | no | yes | yes |
 | `document:read` | yes | yes | yes |
 | `document:upload` | yes | no | yes |
+| `extraction:read` | yes | yes | yes |
+| `extraction:run`, `input:enter` | yes | no | yes |
 | `user:manage` | no | no | yes |
 
 Analysts may edit only their own draft cases; admins may edit any draft case.
@@ -111,13 +113,14 @@ erDiagram
 | `roles`, `users` | Roles seeded by the migration. Email unique, bcrypt hash |
 | `ipo_cases` | Issuer, issue type, as-of date and lock flag, status, case `current_version`, creator |
 | `documents`, `document_versions`, `document_pages`, `document_tables` | One logical document, many immutable uploaded versions. Pages hold text, OCR confidence, word and line boxes and a page image key. Tables keep rows, columns and boxes. See Phase 2 above |
-| `extracted_field_candidates` | What an extractor proposed: raw text, numeric value, unit, period, source text and box, check results. Never used in calculations directly |
+| `extracted_field_candidates` | What an extractor proposed, with raw and normalised values, unit, period, page, evidence, box, checks, provider and model. Append-only. Never used in calculations directly |
 | `verified_field_versions` | Immutable, versioned accepted values with source page, reason and verifier. A correction adds a version and links `supersedes_id`; the original is kept |
 | `calculated_metrics` | Decimal outputs tied to a case version, with formula and input references |
 | `policy_versions`, `policy_rules` | Versioned rules with clause references. Status `draft` until a person approves |
 | `compliance_results` | Per case version and rule: pass, fail, conditional, manual review, binding, monitor |
 | `exceptions`, `review_decisions` | Ranked inbox items and the decisions that resolve them. `review_decisions.reason` is `NOT NULL` |
 | `audit_events` | **Append-only**: a database trigger rejects `UPDATE` and `DELETE` |
+| `extraction_runs`, `llm_calls` | One row per field-group run (provider, model, tokens, latency, cost, pages sent, retrieval scores) and per model request |
 | `generated_artifacts`, `processing_jobs` | Output files per case version, and Celery job tracking |
 
 Money and ratio columns use `NUMERIC(30,8)`. No floats hold currency values.
@@ -199,7 +202,7 @@ Reliability:
 * `ai/gateway.py` is the only route to a provider. It re-reads classification from the database at the moment of use, records blocked attempts as `ai.request_blocked` audit events, only accepts `AIPayload` objects that it alone can create, and serves text in bounded chunks (`AI_CHUNK_MAX_CHARS`) so a 554-page RHP is never one prompt. `GET /document-versions/{id}/search` (PostgreSQL full-text) lets extraction fetch only the relevant pages.
 * Only `ai/gateway.py` may import `ai/providers.py`, and only `providers.py` may import an LLM SDK. A test scans the source tree for violations, so a future module cannot import a provider by accident.
 * Database backstops: a `CHECK` on `documents` forces the restricted types to be restricted, and a trigger rejects any `extracted_field_candidates` row with `extractor='llm'` that points at a restricted document.
-* `LLM_PROVIDER=none` is the only provider in Phase 2, so no data leaves the system. Adding one means writing an adapter in `providers.py`.
+* `LLM_PROVIDER=none` is the default, so no data leaves the system. Phase 3 adds the Bedrock and mock providers (see below). A new provider is an adapter in `providers.py`.
 
 ### Viewer API (all authenticated; `document:read` for everyone, `document:upload` for analysts and admins)
 
@@ -231,6 +234,113 @@ Spreadsheets, CSV and DOCX have no page coordinates; citing them by table cell c
 * No antivirus scan. Signature and archive checks reduce risk but do not replace one.
 * The 554-page figure is a synthetic benchmark. Real RHPs have heavier graphics and tables; expect slower pages.
 * No LLM provider is wired in, and extraction accuracy is not measured.
+
+## Evidence-backed extraction (Phase 3)
+
+**AI finds, code verifies and calculates, people decide.** The model reads a few excerpts and reports what is
+printed. Everything after that is deterministic code.
+
+```mermaid
+flowchart LR
+  P[Parsed pages] --> R[Retrieve pages for one field group]
+  R --> B[Batch within a character budget]
+  B --> G[AI gateway: public documents only, size cap]
+  G --> M[Provider: Bedrock or mock]
+  M --> V[Pydantic schema check + one repair try]
+  V --> C[Citation verifier + normaliser]
+  C --> S[(New candidates, append-only)]
+```
+
+### Field registry (`config/extraction/fields.yaml`)
+
+Validated at load (`extraction/registry.py`). Each group lists its document types, retrieval hints (keywords, headings,
+table hints) and fields (type, canonical unit, period rule, single or multiple, row sub-fields). `schema_version` and each
+group's definition feed the cache key.
+
+| Group | Fields |
+| --- | --- |
+| `issuer_profile` | company name, industry, sector, business description, promoters, strengths, material risk factors |
+| `issue_terms` | IPO type, opening and closing dates, price band (lower, upper), face value, lot size |
+| `issue_size_capital` | fresh issue, offer for sale and total size (amount and shares), pre- and post-issue shares |
+| `issue_objects_managers` | objects of the issue, lead managers |
+| `financials_restated` | revenue, EBITDA, PAT, net worth, total assets, borrowings, operating cash flow, EPS, per annual or interim period |
+| `peer_comparison` | one record per listed peer row |
+| `anchor_allocation` | allocation amount and price, number of investors, shares allocated, anchor portion size, investor-wise rows |
+| `exposure_inputs` (**deterministic**) | exposure as-on date, total capital market exposure, limit, industry/group exposure, annual limit utilised |
+| `policy_inputs` (**form**) | policy thresholds and exposure headroom, entered by a person from the approved policy |
+
+### Retrieval (`extraction/retrieval.py`)
+
+1. PostgreSQL full-text search over all pages of the document shortlists up to `EXTRACTION_FTS_CANDIDATES` pages without loading text.
+2. The shortlist is re-ranked on headings (short upper-case lines), keyword frequency, table headers that match the group's hints,
+   and a penalty for contents pages. A table's next page is added. `always_pages` pins pages such as the cover.
+3. The best pages are kept within `EXTRACTION_MAX_PROMPT_CHARS` per request and `EXTRACTION_MAX_BATCHES_PER_GROUP` requests;
+   the lowest-scoring pages drop first and the run records that it was truncated.
+4. Documents of four pages or fewer (an advertisement, a letter) are sent whole.
+
+Why it matters: on the synthetic 554-page RHP the seven groups together sent 18 distinct pages in 6 requests, 2.6% of the text,
+and the largest request was 19k characters. The AI gateway also refuses any request over its cap, so no caller can send a whole document.
+Semantic (embedding) retrieval is an extension point (`Retriever`); it is not built.
+
+### What the model returns and what code does with it
+
+The model answers through a forced tool call whose JSON schema is generated from the same Pydantic models that validate it. For each field:
+`found`, and items of `raw_value` (as printed), `unit` and `period` (as printed), and `evidence` (page number and a verbatim quote).
+An invalid answer gets one repair attempt that names the problem (never the document text); a second failure is recorded and the fields stay missing.
+
+Then, with no model involved (`extraction/candidates.py`, `verifier.py`, `normalize.py`):
+
+| Check | Rule |
+| --- | --- |
+| Citation | The quote must be on the cited page as an exact word sequence, or (OCR) a close match with identical digits. A quote found on another retrieved page corrects the page and is flagged. Quotes under 2 words or over 800 characters fail. Bounding boxes come from the stored page layout |
+| Value in evidence | The printed value must appear character for character inside the quote. Values the model computed, rounded or recalled from memory fail |
+| Placeholders | `[●]`, dashes, blank and "n/a" are the absence of a value: status `missing` |
+| Instruction text | A quote that reads like an instruction to an AI is never accepted as evidence. A page that contains such text downgrades its results to `needs_review` |
+| Units | Money in crore needs a scale word (crore, lakh, million, billion) that appears on the cited page. Conversion to INR crore is code. No scale found means no number, flagged. Nothing assumes "million" |
+| Periods | Normalised to `FY2025` or `3M_ENDED_2026-06-30`. A period whose years or months are not on the cited page is flagged |
+| Types | Numbers (Indian grouping, brackets as negatives), whole numbers, percentages in range, dates (day-first), enums by keyword rules |
+| Confidence | Weighted share of checks that passed (citation, exact match, page, value in evidence, parse, unit, period, OCR quality, box). A failed critical check caps it at 0.3. The model's own confidence is not used |
+
+**Validation status**: `verified`, `needs_review`, `unsupported` (citation or value could not be found: the raw text is kept for audit and no normalised value is stored), `invalid`, `missing`.
+Unsupported claims are not counted as found fields.
+
+### Storage, caching, tracking
+
+* **Append-only**: `extracted_field_candidates` rows are never updated or deleted (trigger). Only the workflow `status` may change. Every run adds rows with the run id, provider, model id, prompt version and schema version. The default view shows the latest run per document and group; `latest_only=false` shows history.
+* **Cache**: key = SHA-256 of (document checksum, field-schema version and group definition, provider, model id, prompt text fingerprint and version, temperature, retrieval and budget settings). A hit copies the candidates as new rows (page ids re-pointed at the new version) and makes no model call. Failed runs are never cached. `refresh=true` bypasses it. Mock and real answers never share a key.
+* **Tracking**: `extraction_runs` (tokens, latency, requests, failures, estimated cost, pages sent, retrieval scores) and `llm_calls` (one row per request, with error code, tokens, latency, cost, prompt hash and the structured answer). `GET /cases/{id}/extraction-usage` sums them by provider and model. Cost uses `config/extraction/pricing.yaml`; a model without a price gets no estimate. The prices shipped are third-party figures and must be checked against the AWS price list.
+
+### Providers (`app/ai/`)
+
+* `types.py`: shared types, safe to import anywhere. `providers.py` and `gateway.py` stay gateway-only (a test checks).
+* **Bedrock** (`LLM_PROVIDER=bedrock`): Converse API with a forced tool call (`toolChoice`), temperature 0, our own retry loop (throttling, timeouts and 5xx retried with exponential backoff and jitter; access and validation errors are not), truncated answers (`max_tokens`) and answers without a tool call rejected. Default model `in.anthropic.claude-sonnet-5`, the India geographic inference profile, which keeps inference within ap-south-1 and ap-south-2 ([AWS announcement](https://aws.amazon.com/blogs/machine-learning/amazon-bedrock-expands-claude-model-availability-to-india-cross-region-inference/)). `BEDROCK_REGION` has no default: set the approved region. Models used here must support Converse tool use with `toolChoice` (Anthropic Claude and Amazon Nova do).
+* **Mock** (`LLM_PROVIDER=mock`): a rule-based test double. It is **not real extraction**. Every run and candidate it makes is `is_mock=true`, `provider='mock'`, `model_id='mock-llm-v1'`; the API reports `mode: "mock"`; `include_mock=false` filters it out; `GET /extraction/provider` says which provider is active; and the setting is refused when `ENVIRONMENT=production`.
+* `python -m app.scripts.bedrock_check [--invoke]` lists what the region offers, checks `BEDROCK_MODEL_ID`, and optionally makes one tiny tool call.
+
+### Restricted inputs
+
+Policy and exposure documents never go to a model (gateway check, database constraints, no extraction route). Their inputs come from:
+
+* **Deterministic parsing** (`POST /document-versions/{id}/deterministic-extraction`): label patterns from the registry are matched against the parsed tables. No match leaves the field missing. Several rows with different values are all stored and flagged `needs_review`. Values pass through the same citation check and unit conversion.
+* **Structured forms** (`POST /cases/{id}/manual-inputs`): a person enters the value, its unit, and a source (document page with a verified quote, or a description). The entry is stored as `needs_review` for a second person. Model-read fields cannot be entered this way.
+
+### API (Phase 3)
+
+`GET /extraction/registry`, `GET /extraction/provider`, `POST /document-versions/{id}/extractions`, `POST /document-versions/{id}/deterministic-extraction`,
+`GET /document-versions/{id}/extractions`, `GET /extraction-runs/{id}`, `GET /cases/{id}/extraction-candidates`, `GET /extraction-candidates/{id}`,
+`GET /cases/{id}/extraction-fields` (usable values by field and period, conflicts, unresolved fields), `GET /cases/{id}/extraction-usage`, `POST /cases/{id}/manual-inputs`.
+Analysts and admins run extraction and enter inputs; reviewers read.
+
+### Limits of Phase 3
+
+* **Not run against live Bedrock.** There were no AWS credentials. The request and response handling is tested against botocore's validation of the real Bedrock service model (Stubber), and the availability script is ready, but the first real call is still to do. Check that the model accepts the schema and `toolChoice`, and that the first outputs look right.
+* **Accuracy is unmeasured.** The mock reads text with simple rules, and its tests prove the pipeline (retrieval, validation, verification, storage), not model quality. Measure extraction against a labelled set of past IPO documents before relying on it.
+* The verifier proves that a value is printed where the model says it is. It cannot prove that it is the *right* value (for example, an unrelated number that happens to sit in the same quote). That is why results stay candidates until a person verifies them.
+* A hostile page with a plausible fake line and no instruction-like wording looks like any other text to code. Instruction-like pages are downgraded and conflicts between values are shown, but a person decides.
+* Tables on scanned pages are not read as tables; OCR text and boxes are used. Period and date normalisers cover the patterns in the tests; others are flagged, not guessed.
+* `business_description` and strengths must be verbatim passages, not summaries. A summary would not be verifiable.
+* Exposure label patterns are generic guesses. They need adjusting to the bank's real exposure file.
+* No frontend for any of this yet. Semantic retrieval is not built.
 
 ## Storage
 
@@ -265,7 +375,7 @@ React Router v6, TanStack Query.
 
 1. **Phase 1 (this repo):** foundation.
 2. **Phase 2 (done):** vault: upload, checksum, PyMuPDF/pdfplumber text, Tesseract OCR, restricted-document boundary, viewer API. As-of date lock enforcement is still to do.
-3. Extract and validate: schema-checked LLM extraction of public text, source hierarchy, unit, period and total checks.
+3. **Phase 3 (done, mock-tested; not yet run on live Bedrock):** schema-checked extraction of public text with verified citations. Cross-source validation (source hierarchy, totals) is the next part.
 4. Calculate and check: Decimal calculations, policy YAML approval, seven mandatory checks, maximum application.
 5. Review: exception inbox, change-impact preview, versioned corrections.
 6. Generate: IPO working `.xlsx`, IC note `.docx`, exception report `.xlsx`, audit log `.csv`.

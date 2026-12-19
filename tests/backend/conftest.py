@@ -138,6 +138,9 @@ class RecordingDispatcher:
     def dispatch(self, version_id, job_id, force=False):
         self.calls.append((version_id, job_id, force))
 
+    def dispatch_extraction(self, run_id):
+        self.calls.append(("extraction", run_id))
+
 
 @pytest.fixture(autouse=True)
 def inline_jobs():
@@ -194,3 +197,53 @@ def upload(client, case_ctx):
         )
 
     return _upload
+
+
+# ---- extraction helpers -------------------------------------------------------------------------
+@pytest.fixture
+def mock_llm():
+    """The built-in MOCK provider (rule-based, not a real model). Records every request it receives."""
+    from app.ai.mock_provider import MockProvider
+    from app.ai.providers import set_provider_override
+
+    provider = MockProvider()
+    set_provider_override(provider)
+    yield provider
+    set_provider_override(None)
+
+
+@pytest.fixture
+def scripted_llm():
+    """Install a mock provider whose answers the test scripts, to check the verifier against wrong answers."""
+    from app.ai.mock_provider import MockProvider
+    from app.ai.providers import set_provider_override
+
+    def _install(handler):
+        provider = MockProvider(handler)
+        set_provider_override(provider)
+        return provider
+
+    yield _install
+    set_provider_override(None)
+
+
+@pytest.fixture
+def extract(client, case_ctx):
+    def _extract(version_id, groups=None, refresh=False, headers=None):
+        return client.post(
+            f"/api/v1/document-versions/{version_id}/extractions",
+            headers=case_ctx["headers"] if headers is None else headers,
+            json={"groups": groups, "refresh": refresh},
+        )
+
+    return _extract
+
+
+@pytest.fixture
+def candidates(client, case_ctx):
+    def _candidates(**params):
+        r = client.get(f"/api/v1/cases/{case_ctx['case_id']}/extraction-candidates", headers=case_ctx["headers"], params={"limit": 500, **params})
+        assert r.status_code == 200, r.text
+        return r.json()["items"]
+
+    return _candidates

@@ -130,3 +130,28 @@ class JobStatus(StrEnum):
     SUCCEEDED = "succeeded"
     FAILED = "failed"
     CANCELLED = "cancelled"
+
+
+class ValidationStatus(StrEnum):
+    """Outcome of deterministic checks on an extraction candidate."""
+
+    VERIFIED = "verified"  # evidence found on the cited page, value inside the evidence, type/unit/period fine
+    NEEDS_REVIEW = "needs_review"  # usable but something is unclear (fuzzy citation, unit or period unverified)
+    UNSUPPORTED = "unsupported"  # the evidence or the value could not be found in the document
+    INVALID = "invalid"  # the value does not parse or is out of range
+    MISSING = "missing"  # nothing in the document supports this field
+
+
+class ExtractionRunStatus(StrEnum):
+    QUEUED = "queued"
+    RUNNING = "running"
+    SUCCEEDED = "succeeded"
+    PARTIAL = "partial"  # some model requests failed; the other fields were still extracted
+    FAILED = "failed"
+    CACHED = "cached"  # answered from an earlier identical run; no model call
+
+
+class LlmCallStatus(StrEnum):
+    OK = "ok"
+    FAILED = "failed"  # provider error after retries
+    INVALID_RESPONSE = "invalid_response"  # the model answered but not in the required schema

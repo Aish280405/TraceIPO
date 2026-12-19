@@ -19,6 +19,9 @@ class Permission(StrEnum):
     POLICY_APPROVE = "policy:approve"
     DOCUMENT_READ = "document:read"
     DOCUMENT_UPLOAD = "document:upload"
+    EXTRACTION_READ = "extraction:read"
+    EXTRACTION_RUN = "extraction:run"
+    INPUT_ENTER = "input:enter"
 
 
 ROLE_PERMISSIONS: dict[RoleName, frozenset[Permission]] = {
@@ -29,6 +32,9 @@ ROLE_PERMISSIONS: dict[RoleName, frozenset[Permission]] = {
             Permission.CASE_UPDATE,
             Permission.DOCUMENT_READ,
             Permission.DOCUMENT_UPLOAD,
+            Permission.EXTRACTION_READ,
+            Permission.EXTRACTION_RUN,
+            Permission.INPUT_ENTER,
         }
     ),
     RoleName.REVIEWER: frozenset(
@@ -38,6 +44,7 @@ ROLE_PERMISSIONS: dict[RoleName, frozenset[Permission]] = {
             Permission.AUDIT_READ,
             Permission.POLICY_APPROVE,
             Permission.DOCUMENT_READ,
+            Permission.EXTRACTION_READ,
         }
     ),
     RoleName.ADMIN: frozenset(Permission),

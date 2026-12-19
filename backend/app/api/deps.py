@@ -14,6 +14,7 @@ from app.core.security import decode_access_token
 from app.db.session import session_scope
 from app.documents.dispatch import CeleryDispatcher, JobDispatcher
 from app.documents.service import DocumentService
+from app.extraction.service import ExtractionService
 from app.models import User
 from app.services.audit import AuditService
 from app.services.cases import CaseService
@@ -91,3 +92,12 @@ def get_document_service(
 
 
 DocumentServiceDep = Annotated[DocumentService, Depends(get_document_service)]
+
+
+def get_extraction_service(
+    db: DbSession, settings: SettingsDep, audit: AuditDep, dispatcher: Annotated[JobDispatcher, Depends(get_dispatcher)]
+) -> ExtractionService:
+    return ExtractionService(db, settings, audit, dispatcher)
+
+
+ExtractionServiceDep = Annotated[ExtractionService, Depends(get_extraction_service)]

@@ -11,7 +11,7 @@ from sqlalchemy.exc import DBAPIError, IntegrityError
 
 from app.ai.classification import RESTRICTED_DOCUMENT_TYPES, is_ai_eligible, resolve_confidentiality
 from app.ai.gateway import AIGateway, AIPayload
-from app.ai.providers import AIDisabledError
+from app.ai.types import AIDisabledError
 from app.core.errors import DomainValidationError, RestrictedContentError
 from app.models import AuditEvent, Document, ExtractedFieldCandidate
 from app.models.enums import CandidateStatus, Confidentiality, DocumentType, ExtractorKind
@@ -204,6 +204,8 @@ def test_only_the_gateway_imports_providers_and_only_providers_import_sdks():
         imports = _imports(path)
         if "app.ai.providers" in imports and rel not in ("ai/gateway.py", "ai/providers.py"):
             offenders.append(f"{rel} imports app.ai.providers")
+        if "app.ai.mock_provider" in imports and rel != "ai/providers.py":
+            offenders.append(f"{rel} imports the mock provider directly")
         if any(i.split(".")[0] in {s.split(".")[0] for s in SDKS} for i in imports) and rel != "ai/providers.py":
             offenders.append(f"{rel} imports an LLM SDK")
     assert offenders == []

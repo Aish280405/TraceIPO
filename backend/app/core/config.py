@@ -65,8 +65,22 @@ class Settings(BaseSettings):
     parse_time_limit_seconds: int = 7200
 
     # AI (restricted documents never reach a provider; see app/ai)
-    llm_provider: Literal["none"] = "none"
+    llm_provider: Literal["none", "bedrock", "mock"] = "none"
     ai_chunk_max_chars: int = 12_000
+    bedrock_region: str = ""  # the approved deployment region; required when llm_provider=bedrock
+    bedrock_model_id: str = "in.anthropic.claude-sonnet-5"  # India geographic inference profile (ap-south-1/2)
+    bedrock_max_output_tokens: int = 4096
+    bedrock_attempts: int = 4  # per request, for throttling and transient service errors
+    bedrock_timeout_seconds: int = 120
+    llm_temperature: float = 0.0
+
+    # Extraction
+    extraction_prompt_version: str = "extract-v1"
+    extraction_max_prompt_chars: int = 40_000  # excerpt budget per model request
+    extraction_max_batches_per_group: int = 3
+    extraction_fts_candidates: int = 60  # pages the keyword index may shortlist per group
+    extraction_page_char_limit: int = 9_000  # one page is truncated beyond this when sent
+    extraction_fuzzy_threshold: float = 0.92  # similarity needed to accept an OCR-noisy quote
 
     # Development-only demo accounts
     enable_demo_accounts: bool = False
@@ -83,6 +97,10 @@ class Settings(BaseSettings):
             raise ValueError("DATABASE_URL must be set.")
         if self.environment == "production" and self.enable_demo_accounts:
             raise ValueError("ENABLE_DEMO_ACCOUNTS must be false in production.")
+        if self.llm_provider == "mock" and self.environment == "production":
+            raise ValueError("LLM_PROVIDER=mock is not allowed in production (it fabricates nothing, but it is not real extraction).")
+        if self.llm_provider == "bedrock" and not self.bedrock_region:
+            raise ValueError("BEDROCK_REGION must be set (the approved deployment region) when LLM_PROVIDER=bedrock.")
         if self.storage_backend == "s3" and not self.s3_bucket:
             raise ValueError("S3_BUCKET is required when STORAGE_BACKEND=s3.")
         if self.enable_demo_accounts and self.environment == "development":

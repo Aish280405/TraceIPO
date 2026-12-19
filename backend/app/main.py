@@ -1,7 +1,7 @@
 from fastapi import APIRouter, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.routers import auth, cases, documents, health, users
+from app.api.routers import auth, cases, documents, extraction, health, users
 from app.core.config import Settings, get_settings
 from app.core.errors import register_exception_handlers
 from app.core.logging import configure_logging, get_logger
@@ -40,7 +40,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     register_exception_handlers(app)
 
     api_v1 = APIRouter(prefix="/api/v1")
-    for module in (auth, users, cases, documents):
+    for module in (auth, users, cases, documents, extraction):
         api_v1.include_router(module.router)
     app.include_router(health.router)
     app.include_router(api_v1)

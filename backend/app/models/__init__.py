@@ -5,6 +5,7 @@ from app.models.audit import AuditEvent
 from app.models.base import Base
 from app.models.cases import IPOCase
 from app.models.documents import Document, DocumentPage, DocumentTable, DocumentVersion
+from app.models.extraction import ExtractionRun, LlmCall
 from app.models.fields import CalculatedMetric, ExtractedFieldCandidate, VerifiedFieldVersion
 from app.models.policy import ComplianceResult, PolicyRule, PolicyVersion
 from app.models.review import ExceptionRecord, ReviewDecision
@@ -21,8 +22,10 @@ __all__ = [
     "DocumentVersion",
     "ExceptionRecord",
     "ExtractedFieldCandidate",
+    "ExtractionRun",
     "GeneratedArtifact",
     "IPOCase",
+    "LlmCall",
     "PolicyRule",
     "PolicyVersion",
     "ProcessingJob",

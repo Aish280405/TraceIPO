@@ -5,9 +5,9 @@ Decision support for IPO appraisal. Every number links to its source page, and a
 
 Reference case: Tonbo Imaging India Limited IPO, October 2026.
 
-This repository is at **Phase 2: document vault and parsing**, on top of the Phase 1 foundation (auth, roles, schema, IPO cases, infrastructure).
+This repository is at **Phase 3: evidence-backed extraction**, on top of the Phase 2 document vault and the Phase 1 foundation (auth, roles, schema, IPO cases, infrastructure).
 Upload PDFs, spreadsheets, Word files, CSVs and images to a case; they are validated, stored immutably, parsed page by page (text, tables, OCR) by a Celery worker, and served through a viewer API with citation coordinates. Policy and exposure files are restricted and can never reach an AI provider.
-Extraction, calculation, review and output generation arrive in later phases; their tables already exist.
+Phase 3 adds schema-driven extraction of issuer, issue, financial and anchor fields from public documents through an interchangeable LLM provider (AWS Bedrock, plus a labelled mock for tests). Every result carries its page, quote, box, checks and model, unsupported claims are flagged, and missing fields stay missing. Policy and exposure inputs use deterministic parsing and reviewed forms, never a model. **The Bedrock path has not yet been run against a live AWS account** (see the architecture notes). Validation across sources, calculation, review and output generation arrive in later phases; their tables already exist.
 
 ## Quick start
 
@@ -49,7 +49,7 @@ make migrate | make seed
 | `backend/` | FastAPI app (`app/`), Alembic migrations (`alembic/`), Dockerfile |
 | `frontend/` | React, TypeScript, Vite, Tailwind v4, shadcn/ui-style components |
 | `infrastructure/` | Production compose override and deployment notes |
-| `config/` | Versioned YAML policy rules (loaded as **draft**; a person approves) |
+| `config/` | Draft policy rules (a person approves) and `extraction/` (field registry, price table) |
 | `templates/` | Word and Excel templates for generated outputs (later phases) |
 | `tests/backend`, `tests/smoke` | Backend test suite (with synthetic document fixtures) and stack smoke test. Frontend tests sit beside the code |
 | `scripts/` | `bootstrap.sh` |

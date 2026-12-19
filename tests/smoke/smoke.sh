@@ -51,4 +51,7 @@ check "celery worker healthy" healthy "${WORKER:-unknown}"
 echo "Document pipeline (real worker, OCR, tables, citations)"
 if docker compose exec -T backend python tests/smoke_documents.py; then ok "document pipeline"; else bad "document pipeline"; fi
 
+echo "Extraction (real worker; skipped when LLM_PROVIDER=none)"
+if docker compose exec -T backend python tests/smoke_extraction.py; then ok "extraction"; else bad "extraction"; fi
+
 [ "$fail" = 0 ] && echo "Smoke test passed" || { echo "Smoke test FAILED"; exit 1; }
