@@ -16,17 +16,26 @@ class IssueType(StrEnum):
 class DocumentType(StrEnum):
     RHP = "rhp"
     ANCHOR_LETTER = "anchor_letter"
-    POLICY = "policy"
-    NSE_DATA = "nse_data"
-    EXPOSURE = "exposure"
     PRICE_BAND_AD = "price_band_ad"
+    EXCHANGE_SNAPSHOT = "exchange_snapshot"  # NSE / BSE
     RATING_RATIONALE = "rating_rationale"
-    OTHER = "other"
+    POLICY = "policy"
+    EXPOSURE_SUMMARY = "exposure_summary"
+    IPO_WORKING_TEMPLATE = "ipo_working_template"
+    IC_NOTE_TEMPLATE = "ic_note_template"
 
 
 class Confidentiality(StrEnum):
-    PUBLIC = "public"  # may be sent to the external LLM
-    CONFIDENTIAL = "confidential"  # parsed on our servers only
+    PUBLIC = "public"  # public offer-document material; may be sent to an AI provider
+    RESTRICTED = "restricted"  # parsed by local deterministic code only; never sent to an AI provider
+
+
+class ProcessingStatus(StrEnum):
+    UPLOADED = "uploaded"  # stored, not yet queued (for example, the queue was unavailable)
+    QUEUED = "queued"
+    PROCESSING = "processing"
+    PARSED = "parsed"
+    FAILED = "failed"
 
 
 class OcrStatus(StrEnum):
@@ -107,6 +116,7 @@ class ArtifactStatus(StrEnum):
 
 class JobType(StrEnum):
     OCR = "ocr"
+    PARSING = "parsing"
     EXTRACTION = "extraction"
     VALIDATION = "validation"
     CALCULATION = "calculation"

@@ -5,8 +5,9 @@ Decision support for IPO appraisal. Every number links to its source page, and a
 
 Reference case: Tonbo Imaging India Limited IPO, October 2026.
 
-This repository is at **Phase 1: project foundation** (auth, roles, schema, IPO case create/retrieve, infrastructure).
-Document ingestion, extraction, calculation and generation arrive in later phases; their tables already exist.
+This repository is at **Phase 2: document vault and parsing**, on top of the Phase 1 foundation (auth, roles, schema, IPO cases, infrastructure).
+Upload PDFs, spreadsheets, Word files, CSVs and images to a case; they are validated, stored immutably, parsed page by page (text, tables, OCR) by a Celery worker, and served through a viewer API with citation coordinates. Policy and exposure files are restricted and can never reach an AI provider.
+Extraction, calculation, review and output generation arrive in later phases; their tables already exist.
 
 ## Quick start
 
@@ -50,7 +51,7 @@ make migrate | make seed
 | `infrastructure/` | Production compose override and deployment notes |
 | `config/` | Versioned YAML policy rules (loaded as **draft**; a person approves) |
 | `templates/` | Word and Excel templates for generated outputs (later phases) |
-| `tests/backend`, `tests/smoke` | Backend test suite and stack smoke test (frontend tests sit beside the code) |
+| `tests/backend`, `tests/smoke` | Backend test suite (with synthetic document fixtures) and stack smoke test. Frontend tests sit beside the code |
 | `scripts/` | `bootstrap.sh` |
 | `data/fixtures/` | Seed fixtures (Tonbo reference case metadata) |
 | `docs/` | [Architecture](docs/architecture.md), [development guide](docs/development.md) |

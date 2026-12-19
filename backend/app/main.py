@@ -1,11 +1,11 @@
 from fastapi import APIRouter, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.routers import auth, cases, health, users
+from app.api.routers import auth, cases, documents, health, users
 from app.core.config import Settings, get_settings
 from app.core.errors import register_exception_handlers
 from app.core.logging import configure_logging, get_logger
-from app.core.middleware import RequestContextMiddleware
+from app.core.middleware import RequestContextMiddleware, UploadSizeLimitMiddleware
 
 DESCRIPTION = """
 TraceIPO: decision support for IPO appraisal.
@@ -35,11 +35,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
         allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
     )
+    app.add_middleware(UploadSizeLimitMiddleware, max_bytes=settings.max_upload_bytes)
     app.add_middleware(RequestContextMiddleware)
     register_exception_handlers(app)
 
     api_v1 = APIRouter(prefix="/api/v1")
-    for module in (auth, users, cases):
+    for module in (auth, users, cases, documents):
         api_v1.include_router(module.router)
     app.include_router(health.router)
     app.include_router(api_v1)

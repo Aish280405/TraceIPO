@@ -5,7 +5,7 @@ import pytest
 from moto import mock_aws
 
 from app.core.config import Settings
-from app.core.errors import StorageError
+from app.core.errors import ObjectExistsError, StorageError
 from app.storage import LocalStorage, S3Storage, build_storage
 
 
@@ -75,3 +75,23 @@ def test_factory_selects_backend(tmp_path):
     with mock_aws():
         s = build_storage(Settings(**base, storage_backend="s3", s3_bucket="traceipo-test"))
         assert isinstance(s, S3Storage)
+
+
+def test_no_overwrite_mode_is_immutable(storage):
+    storage.put("imm/original.pdf", b"first", overwrite=False)
+    with pytest.raises(ObjectExistsError):
+        storage.put("imm/original.pdf", b"second", overwrite=False)
+    assert storage.get("imm/original.pdf") == b"first"
+
+
+def test_streams_and_download_to_file(storage, tmp_path):
+    import io
+
+    payload = b"x" * (3 * 1024 * 1024 + 17)
+    obj = storage.put("big/file.bin", io.BytesIO(payload))
+    assert obj.size_bytes == len(payload) and obj.sha256 == hashlib.sha256(payload).hexdigest()
+    dest = tmp_path / "copy.bin"
+    storage.get_to_file("big/file.bin", dest)
+    assert dest.read_bytes() == payload
+    with pytest.raises(StorageError):
+        storage.get_to_file("missing/file.bin", tmp_path / "nope.bin")

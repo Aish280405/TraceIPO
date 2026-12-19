@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import ForeignKey, String
+from sqlalchemy import ForeignKey, Index, String, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base, CreatedAtMixin, IdMixin, JSONDict, enum_type
@@ -24,6 +24,16 @@ class GeneratedArtifact(IdMixin, CreatedAtMixin, Base):
 
 class ProcessingJob(IdMixin, CreatedAtMixin, Base):
     __tablename__ = "processing_jobs"
+    __table_args__ = (
+        # Idempotent enqueue: at most one active job of a type per document version.
+        Index(
+            "uq_processing_jobs_active_version_job",
+            "document_version_id",
+            "job_type",
+            unique=True,
+            postgresql_where=text("status IN ('queued', 'running')"),
+        ),
+    )
 
     case_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("ipo_cases.id"), index=True)
     document_version_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("document_versions.id"))

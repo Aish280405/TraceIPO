@@ -1,5 +1,5 @@
 [tool.ruff]
-line-length = 120
+line-length = 135
 target-version = "py312"
 extend-exclude = ["alembic/versions"]
 
@@ -11,3 +11,6 @@ ignore = ["B008"]  # FastAPI Depends() in argument defaults
 known-first-party = ["app"]
 known-third-party = ["alembic"]
 known-local-folder = ["conftest"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["E501"]

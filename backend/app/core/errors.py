@@ -45,14 +45,49 @@ class ConflictError(AppError):
     code = "conflict"
 
 
+class DuplicateDocumentError(AppError):
+    status_code = 409
+    code = "duplicate_document"
+
+
 class DomainValidationError(AppError):
     status_code = 422
     code = "validation_error"
 
 
+class PayloadTooLargeError(AppError):
+    status_code = 413
+    code = "payload_too_large"
+
+
+class UnsupportedMediaTypeError(AppError):
+    status_code = 415
+    code = "unsupported_media_type"
+
+
+class RestrictedContentError(AppError):
+    """Raised when restricted content would be sent to an AI provider."""
+
+    status_code = 403
+    code = "restricted_content"
+
+
+class ParseError(Exception):
+    """The document itself cannot be parsed. Retrying will not help."""
+
+
+class TransientProcessingError(Exception):
+    """A temporary failure (storage, database). The job may be retried."""
+
+
 class StorageError(AppError):
     status_code = 502
     code = "storage_error"
+
+
+class ObjectExistsError(StorageError):
+    status_code = 409
+    code = "object_exists"
 
 
 def _body(code: str, message: str, details: Any = None) -> dict[str, Any]:

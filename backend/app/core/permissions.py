@@ -17,12 +17,28 @@ class Permission(StrEnum):
     USER_MANAGE = "user:manage"
     AUDIT_READ = "audit:read"
     POLICY_APPROVE = "policy:approve"
+    DOCUMENT_READ = "document:read"
+    DOCUMENT_UPLOAD = "document:upload"
 
 
 ROLE_PERMISSIONS: dict[RoleName, frozenset[Permission]] = {
-    RoleName.ANALYST: frozenset({Permission.CASE_READ, Permission.CASE_CREATE, Permission.CASE_UPDATE}),
+    RoleName.ANALYST: frozenset(
+        {
+            Permission.CASE_READ,
+            Permission.CASE_CREATE,
+            Permission.CASE_UPDATE,
+            Permission.DOCUMENT_READ,
+            Permission.DOCUMENT_UPLOAD,
+        }
+    ),
     RoleName.REVIEWER: frozenset(
-        {Permission.CASE_READ, Permission.REVIEW_DECIDE, Permission.AUDIT_READ, Permission.POLICY_APPROVE}
+        {
+            Permission.CASE_READ,
+            Permission.REVIEW_DECIDE,
+            Permission.AUDIT_READ,
+            Permission.POLICY_APPROVE,
+            Permission.DOCUMENT_READ,
+        }
     ),
     RoleName.ADMIN: frozenset(Permission),
 }

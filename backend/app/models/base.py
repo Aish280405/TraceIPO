@@ -16,11 +16,12 @@ NAMING_CONVENTION = {
 }
 
 JSONDict = dict[str, Any]
+JSONList = list[Any]
 
 
 class Base(DeclarativeBase):
     metadata = MetaData(naming_convention=NAMING_CONVENTION)
-    type_annotation_map = {JSONDict: JSONB, datetime: DateTime(timezone=True)}
+    type_annotation_map = {JSONDict: JSONB, JSONList: JSONB, datetime: DateTime(timezone=True)}
 
 
 def enum_type(cls: type[enum.Enum]) -> Enum:

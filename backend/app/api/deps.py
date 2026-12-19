@@ -12,6 +12,8 @@ from app.core.errors import ForbiddenError, UnauthorizedError
 from app.core.permissions import Permission, role_has_permission
 from app.core.security import decode_access_token
 from app.db.session import session_scope
+from app.documents.dispatch import CeleryDispatcher, JobDispatcher
+from app.documents.service import DocumentService
 from app.models import User
 from app.services.audit import AuditService
 from app.services.cases import CaseService
@@ -72,3 +74,20 @@ def require_permission(permission: Permission) -> Callable[..., User]:
 
 def client_ip(request: Request) -> str | None:
     return request.client.host if request.client else None
+
+
+def get_dispatcher() -> JobDispatcher:
+    return CeleryDispatcher()
+
+
+def get_document_service(
+    db: DbSession,
+    storage: StorageDep,
+    settings: SettingsDep,
+    audit: AuditDep,
+    dispatcher: Annotated[JobDispatcher, Depends(get_dispatcher)],
+) -> DocumentService:
+    return DocumentService(db, storage, settings, audit, dispatcher)
+
+
+DocumentServiceDep = Annotated[DocumentService, Depends(get_document_service)]

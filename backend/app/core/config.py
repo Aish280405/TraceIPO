@@ -41,6 +41,33 @@ class Settings(BaseSettings):
     config_dir: Path = Path("/app/config")
     data_dir: Path = Path("/app/data")
 
+    # Document ingestion
+    max_upload_bytes: int = 300 * 1024 * 1024
+    zip_max_entries: int = 5000
+    zip_max_uncompressed_bytes: int = 1024 * 1024 * 1024
+    zip_max_ratio: int = 200
+    max_pdf_pages: int = 3000
+    spreadsheet_max_cells: int = 500_000
+    csv_rows_per_page: int = 500
+    docx_blocks_per_page: int = 40
+
+    # Parsing and OCR
+    ocr_dpi: int = 300
+    ocr_lang: str = "eng"
+    ocr_min_text_chars: int = 25  # pages with fewer text-layer characters are treated as scanned
+    ocr_timeout_seconds: int = 120
+    ocr_low_confidence: float = 0.6
+    page_image_dpi: int = 100
+    page_image_quality: int = 75
+    page_commit_batch: int = 10
+    processing_stale_seconds: int = 900  # a "processing" claim older than this may be taken over
+    parse_max_retries: int = 3
+    parse_time_limit_seconds: int = 7200
+
+    # AI (restricted documents never reach a provider; see app/ai)
+    llm_provider: Literal["none"] = "none"
+    ai_chunk_max_chars: int = 12_000
+
     # Development-only demo accounts
     enable_demo_accounts: bool = False
     demo_account_password: SecretStr = SecretStr("")

@@ -2,6 +2,7 @@
 
 import os
 import tempfile
+import uuid
 
 # Must run before any `app` import: settings are read once.
 _server_url = os.environ["DATABASE_URL"]  # provided by docker compose (points at the dev database)
@@ -125,3 +126,71 @@ def admin(make_user):
 @pytest.fixture
 def roles_exist(db):
     assert {r.name for r in db.query(Role)} == {"analyst", "reviewer", "admin"}
+
+
+# ---- document helpers -------------------------------------------------------------------------
+class RecordingDispatcher:
+    """Queues nothing; remembers what would have been queued. Tests then run the pipeline themselves."""
+
+    def __init__(self):
+        self.calls = []
+
+    def dispatch(self, version_id, job_id, force=False):
+        self.calls.append((version_id, job_id, force))
+
+
+@pytest.fixture(autouse=True)
+def inline_jobs():
+    """By default, uploads are parsed immediately in-process instead of through Celery."""
+    from app.api.deps import get_dispatcher
+    from app.documents.dispatch import InlineDispatcher
+
+    app.dependency_overrides[get_dispatcher] = lambda: InlineDispatcher()
+    yield
+    app.dependency_overrides.pop(get_dispatcher, None)
+
+
+@pytest.fixture
+def manual_jobs():
+    """Replace inline processing with a dispatcher that only records the request."""
+    from app.api.deps import get_dispatcher
+
+    d = RecordingDispatcher()
+    app.dependency_overrides[get_dispatcher] = lambda: d
+    return d
+
+
+@pytest.fixture
+def run_pipeline():
+    from app.core.config import get_settings
+    from app.documents import pipeline
+    from app.storage import get_storage
+
+    def _run(version_id, job_id=None, force=False, **overrides):
+        settings = get_settings().model_copy(update=overrides) if overrides else get_settings()
+        with get_sessionmaker()() as session:
+            return pipeline.run(session, get_storage(), settings, uuid.UUID(str(version_id)), job_id, force)
+
+    return _run
+
+
+@pytest.fixture
+def case_ctx(client, analyst, login):
+    """An IPO case (as-of 14-Oct-2026) and the analyst's auth headers."""
+    headers = login(analyst)
+    r = client.post("/api/v1/cases", json={"issuer_name": "Synthetic Co", "as_of_date": "2026-10-14"}, headers=headers)
+    assert r.status_code == 201, r.text
+    return {"case_id": r.json()["id"], "headers": headers}
+
+
+@pytest.fixture
+def upload(client, case_ctx):
+    def _upload(data, filename="doc.pdf", doc_type="rhp", source_owner="Synthetic Issuer", headers=None, case_id=None, **form):
+        return client.post(
+            f"/api/v1/cases/{case_id or case_ctx['case_id']}/documents",
+            headers=case_ctx["headers"] if headers is None else headers,
+            files={"file": (filename, data, "application/octet-stream")},
+            data={"doc_type": doc_type, "source_owner": source_owner, **form},
+        )
+
+    return _upload

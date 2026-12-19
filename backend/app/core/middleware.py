@@ -37,3 +37,29 @@ class RequestContextMiddleware(BaseHTTPMiddleware):
                 duration_ms=duration_ms,
             )
         return response
+
+
+class UploadSizeLimitMiddleware(BaseHTTPMiddleware):
+    """Reject oversized uploads from the Content-Length header before the body is read."""
+
+    def __init__(self, app, max_bytes: int):
+        super().__init__(app)
+        self.limit = max_bytes + 1024 * 1024  # allow for multipart framing and form fields
+
+    async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
+        if request.method == "POST" and request.url.path.endswith(("/documents", "/versions")):
+            length = request.headers.get("content-length")
+            if length and length.isdigit() and int(length) > self.limit:
+                from fastapi.responses import JSONResponse
+
+                request_id = structlog.contextvars.get_contextvars().get("request_id")
+                body = {
+                    "error": {
+                        "code": "payload_too_large",
+                        "message": "Upload exceeds the size limit",
+                        "request_id": request_id,
+                        "details": None,
+                    }
+                }
+                return JSONResponse(body, status_code=413)
+        return await call_next(request)
