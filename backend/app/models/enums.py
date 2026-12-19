@@ -1,0 +1,122 @@
+from enum import StrEnum
+
+
+class CaseStatus(StrEnum):
+    DRAFT = "draft"
+    IN_REVIEW = "in_review"
+    APPROVED = "approved"
+    REJECTED = "rejected"
+
+
+class IssueType(StrEnum):
+    MAINBOARD = "mainboard"
+    SME = "sme"
+
+
+class DocumentType(StrEnum):
+    RHP = "rhp"
+    ANCHOR_LETTER = "anchor_letter"
+    POLICY = "policy"
+    NSE_DATA = "nse_data"
+    EXPOSURE = "exposure"
+    PRICE_BAND_AD = "price_band_ad"
+    RATING_RATIONALE = "rating_rationale"
+    OTHER = "other"
+
+
+class Confidentiality(StrEnum):
+    PUBLIC = "public"  # may be sent to the external LLM
+    CONFIDENTIAL = "confidential"  # parsed on our servers only
+
+
+class OcrStatus(StrEnum):
+    PENDING = "pending"
+    NOT_REQUIRED = "not_required"
+    COMPLETED = "completed"
+    FAILED = "failed"
+
+
+class ExtractorKind(StrEnum):
+    LLM = "llm"
+    OCR = "ocr"
+    PARSER = "parser"
+    MANUAL = "manual"
+
+
+class CandidateStatus(StrEnum):
+    PROPOSED = "proposed"
+    ACCEPTED = "accepted"
+    REJECTED = "rejected"
+    CONFLICT = "conflict"
+
+
+class FieldStatus(StrEnum):
+    VERIFIED = "verified"
+    WARNING = "warning"
+    CONFLICT = "conflict"
+
+
+class PolicyStatus(StrEnum):
+    DRAFT = "draft"
+    APPROVED = "approved"
+    RETIRED = "retired"
+
+
+class ComplianceStatus(StrEnum):
+    PASS = "pass"
+    FAIL = "fail"
+    CONDITIONAL = "conditional"
+    MANUAL_REVIEW = "manual_review"
+    BINDING = "binding"
+    MONITOR = "monitor"
+
+
+class ExceptionType(StrEnum):
+    CONFLICT = "conflict"
+    WARNING = "warning"
+    STALE = "stale"
+    UNITS = "units"
+
+
+class ExceptionStatus(StrEnum):
+    OPEN = "open"
+    RESOLVED = "resolved"
+    DISMISSED = "dismissed"
+
+
+class DecisionType(StrEnum):
+    RESOLVE_CONFLICT = "resolve_conflict"
+    APPROVE_CORRECTION = "approve_correction"
+    REJECT_CORRECTION = "reject_correction"
+    APPROVE_OUTPUT = "approve_output"
+    REJECT_OUTPUT = "reject_output"
+
+
+class ArtifactType(StrEnum):
+    IPO_WORKING_XLSX = "ipo_working_xlsx"
+    IC_NOTE_DOCX = "ic_note_docx"
+    EXCEPTION_REPORT_XLSX = "exception_report_xlsx"
+    AUDIT_LOG_CSV = "audit_log_csv"
+
+
+class ArtifactStatus(StrEnum):
+    GENERATED = "generated"
+    APPROVED = "approved"
+    SUPERSEDED = "superseded"
+
+
+class JobType(StrEnum):
+    OCR = "ocr"
+    EXTRACTION = "extraction"
+    VALIDATION = "validation"
+    CALCULATION = "calculation"
+    COMPLIANCE = "compliance"
+    GENERATION = "generation"
+
+
+class JobStatus(StrEnum):
+    QUEUED = "queued"
+    RUNNING = "running"
+    SUCCEEDED = "succeeded"
+    FAILED = "failed"
+    CANCELLED = "cancelled"

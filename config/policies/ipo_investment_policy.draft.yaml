@@ -1,0 +1,48 @@
+# DRAFT policy rules for IPO investments, transcribed from the TraceIPO master specification
+# (hackathon deck, slide 8). Thresholds MUST be checked against the 13-page scanned Investment
+# Policy and approved by a person before use: one OCR slip in a threshold changes a verdict.
+# Clause references are intentionally unset until the approver fills them from the policy scan.
+name: IPO Investment Policy (extract)
+version: draft-1
+rules:
+  - key: issuer_rating
+    title: Issuer rating BBB- stable or better
+    clause_reference: null
+    type: rating_minimum
+    parameters: { minimum_rating: "BBB-", outlook: stable }
+
+  - key: post_issue_market_cap
+    title: Post-issue market capitalisation at least INR 2,000 crore
+    clause_reference: null
+    type: minimum_amount
+    parameters: { minimum: 2000, unit: inr_crore }
+
+  - key: profit_history
+    title: Profit in each of the preceding three years
+    clause_reference: null
+    type: profit_history
+    parameters: { years: 3, recent_period_warning: true }
+
+  - key: post_issue_free_float
+    title: Post-issue free float at least 10%
+    clause_reference: null
+    type: minimum_percent
+    parameters: { minimum_percent: 10 }
+
+  - key: bank_holding_cap
+    title: Bank holding below 1% of post-issue shares
+    clause_reference: null
+    type: holding_cap
+    parameters: { maximum_percent_exclusive: 1 }
+
+  - key: industry_group_allotment
+    title: Industry / group allotment up to INR 50 crore
+    clause_reference: null
+    type: maximum_amount
+    parameters: { maximum: 50, unit: inr_crore, needs_exposure_data: true }
+
+  - key: stop_loss
+    title: Stop-loss 5% from cost
+    clause_reference: null
+    type: stop_loss
+    parameters: { percent_from_cost: 5, evaluation: monitoring_trigger }

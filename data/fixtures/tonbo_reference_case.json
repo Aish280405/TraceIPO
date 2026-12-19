@@ -1,0 +1,10 @@
+{
+  "reference": "IPO-2026-TONBO",
+  "issuer_name": "Tonbo Imaging India Limited",
+  "issue_type": "mainboard",
+  "exchange": "NSE",
+  "as_of_date": "2026-10-14",
+  "issue_open_date": "2026-10-15",
+  "issue_close_date": "2026-10-19",
+  "notes": "Demo reference case (development only). As-of 14-Oct-2026: price band ad 12-Oct, anchor 14-Oct, issue 15-19 Oct. Dates from the project brief and press reports; no extracted figures are stored here."
+}

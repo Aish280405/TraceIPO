@@ -1,0 +1,31 @@
+# Production-style override: immutable images, no bind mounts, no demo data, DB not published.
+# Requires ENVIRONMENT=production and ENABLE_DEMO_ACCOUNTS=false in .env, then:
+#   docker compose --project-directory . -f docker-compose.yml -f infrastructure/docker-compose.prod.yml up --build -d
+# TLS termination and secrets management (e.g. AWS Secrets Manager) belong in front of / around this stack.
+services:
+  db:
+    ports: !reset []
+  init:
+    build:
+      target: prod
+    volumes: !override
+      - ./config:/app/config:ro
+      - storage:/var/lib/traceipo/storage
+  backend:
+    build:
+      target: prod
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "2"]
+    volumes: !override
+      - storage:/var/lib/traceipo/storage
+  worker:
+    build:
+      target: prod
+    volumes: !override
+      - storage:/var/lib/traceipo/storage
+  frontend:
+    build:
+      target: prod
+    environment: !reset {}
+    volumes: !reset []
+    ports: !override
+      - "127.0.0.1:${FRONTEND_PORT:-8080}:80"
